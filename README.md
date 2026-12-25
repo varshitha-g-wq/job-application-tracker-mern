@@ -54,9 +54,24 @@ Designed for one local user. No authentication, reminder delivery or pagination.
 
 ## AI development experience
 
-Codex assisted with implementation, integration testing and browser checks. Code0 use is pending. The following are proposed activities for the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Replace these prompts with actual findings before submission. For each include the suggestion, what you independently checked and the outcome.
+I used [Code0 in VS Code](https://marketplace.visualstudio.com/items?itemName=frigga.code0) for five reviews of the Shortlist source. Codex assisted with implementation, testing and documentation. The checks below were run separately from the Code0 reviews. Suggested changes are marked as follow-up work.
 
-1. Ask Code0 to trace a stage change from Editor.jsx to findOneAndUpdate. Inspect the PUT request and verify the stage after reloading.
-2. Ask Code0 for a boundary test for the 80-character company limit. Check that 80 succeeds and 81 fails without inserting a record.
-3. Ask Code0 to review follow-up sorting in main.jsx. Test two dates and one empty value, then switch back to latest updates.
-4. Ask Code0 to review error recovery in Editor.jsx. Stop the API while editing, try saving, then restart it and retry without losing the draft.
+### 1. Tracing a stage change
+
+Code0 traced a save from `client/Editor.jsx` through `client/api.js` to the PUT handler in `server/app.js`. In the browser check, an application moved from Interview to Offer and received a note. Reopening it after a reload showed the saved note. This confirmed the edit survived beyond React's in-memory state.
+
+### 2. Reviewing API validation and errors
+
+Code0 identified a limitation in the error handler. The API tests confirmed that malformed JSON returns 400 and oversized bodies return 413. Reading the fallback branch showed that it labels any other unhandled error as a storage outage. A future change should distinguish unexpected errors (500) from temporary storage failures (503).
+
+### 3. Checking MongoDB persistence
+
+Code0 mapped the four routes to the native MongoDB driver and suggested pagination and a compound sort index. The integration test queried the collection directly after a PUT and found the new Offer stage. After deletion the collection was empty. The current single-user tracker keeps the simple list query. Indexing can be evaluated with a larger dataset.
+
+### 4. Testing boundary values
+
+Code0 suggested checking exact field limits and failed updates. A separate one-off check created a record with an 80-character company, 100-character role and 600-character note. Increasing each field by one character in separate PUT requests returned 400 each time. A fresh GET matched the original record, including its timestamp. A valid PUT omitting notes and follow-up cleared both values. These checks supplement the four committed tests in `test/api.test.js`.
+
+### 5. Reviewing React state
+
+Code0 suggested separating loading and error state and using a functional state update in `client/main.jsx`. The browser walkthrough checked search, editing, deletion and stage filtering at a 375px viewport. These sequential actions passed. The review also identified a possible stale list if a refresh overlaps a save. That scenario remains untested, and the refactor remains open.
